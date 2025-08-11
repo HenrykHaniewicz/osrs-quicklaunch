@@ -1,0 +1,83 @@
+#!/bin/zsh
+# RuneLite quick launcher + per-character credential swapping
+# One-time per character: use the Jagex Launcher to Play that character, then:
+#   osrs --snapshot "Label"
+#
+# Usage:
+#   osrs                      # launch with current (last used) credentials
+#   osrs -c "Label"           # switch to saved creds for that label, then launch
+#   osrs --snapshot "Label"   # save current credentials as a named snapshot
+#   osrs --list               # list saved snapshots
+#   osrs -p "Profile"         # optional RuneLite settings profile (UI/plugins)
+#   osrs --                   # pass anything after -- straight to RuneLite
+
+set -euo pipefail
+
+RUNELITE="/Applications/RuneLite.app/Contents/MacOS/RuneLite"
+RL_DIR="$HOME/.runelite"
+BASE_CREDS="$RL_DIR/credentials.properties"
+
+PROFILE_ARG=""
+LABEL=""
+MODE="launch"   # launch | snapshot | list
+PASS_THROUGH=()
+
+usage() {
+  echo "Usage:"
+  echo "  osrs                      Launch RuneLite with current credentials"
+  echo "  osrs -c|--character L     Use saved credentials labeled L, then launch"
+  echo "  osrs --snapshot L         Save current credentials as label L"
+  echo "  osrs --list               List saved credential labels"
+  echo "  osrs -p|--profile P       Use RuneLite profile P"
+  echo "  osrs -- [args]            Pass extra args to RuneLite"
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -c|--character)
+      LABEL="$2"; MODE="launch"; shift 2 ;;
+    --snapshot)
+      LABEL="$2"; MODE="snapshot"; shift 2 ;;
+    --list)
+      MODE="list"; shift 1 ;;
+    -p|--profile)
+      PROFILE_ARG="--profile=$2"; shift 2 ;;
+    -h|--help)
+      usage; exit 0 ;;
+    --)
+      shift; PASS_THROUGH+=("$@"); break ;;
+    *)
+      PASS_THROUGH+=("$1"); shift ;;
+  esac
+done
+
+mkdir -p "$RL_DIR"
+
+case "$MODE" in
+  list)
+    ls -1 "$RL_DIR"/credentials.*.properties 2>/dev/null | sed -E 's#.*/credentials\.##; s#\.properties$##' || true
+    exit 0
+    ;;
+  snapshot)
+    if [[ ! -f "$BASE_CREDS" ]]; then
+      echo "No current credentials found at $BASE_CREDS."
+      echo "Open Jagex Launcher, Play as the desired character once, then run snapshot."
+      exit 1
+    fi
+    cp -p "$BASE_CREDS" "$RL_DIR/credentials.${LABEL}.properties"
+    echo "Saved snapshot: $LABEL"
+    exit 0
+    ;;
+  launch)
+    if [[ -n "${LABEL}" ]]; then
+      SNAP="$RL_DIR/credentials.${LABEL}.properties"
+      if [[ ! -f "$SNAP" ]]; then
+        echo "No snapshot found for \"$LABEL\"."
+        echo "First, use the launcher to Play as that character, then run: osrs --snapshot \"$LABEL\""
+        exit 1
+      fi
+      cp -p "$SNAP" "$BASE_CREDS"
+    fi
+    exec "$RUNELITE" ${PROFILE_ARG:+$PROFILE_ARG} "${PASS_THROUGH[@]}"
+    ;;
+esac
