@@ -1,8 +1,8 @@
-# OSRS RuneLite Quick Launcher Makefile
+# OSRS RuneLite Quick Launcher Makefile (for UNIX systems only)
 # Installs the osrs script to /usr/local/bin
 
 PREFIX ?= /usr/local/bin
-SCRIPT = osrs	
+SCRIPT = osrs
 
 .PHONY: all install uninstall
 
